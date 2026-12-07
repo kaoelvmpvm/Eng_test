@@ -20,7 +20,7 @@ function createAssignment(x){const b=bank(),ranges=checkRanges(x.ranges),optionR
 if(!qs.length)throw Error('選定範圍沒有題目');const a={date:date(),version:Utilities.getUuid(),ids:qs.map(q=>q.id),ranges,optionRanges,mode:x.mode==='hint'?'hint':'en',showCN:!!x.showCN,sentenceCN:!!x.sentenceCN,shuffle:!!x.shuffle};if(a.shuffle)a.ids=shuffle(a.ids);put('assignment',a);return a;}
 function next(a,p,b){const initial=a.ids.find(id=>!(id in p.first));const id=initial||p.wrong[0];if(!id)return null;const q=b.questions.find(q=>q.id===id);if(!q)throw Error('題庫已變更，請教師重新安排');return {id,phase:initial?'initial':'retry',en:q[a.mode]||q.en,cn:a.sentenceCN?q.cn:'',image:q.image||null,options:makeOptions(q,a,b)};}
 function makeOptions(q,a,b){ // reproducible for the same assignment and question
- const seed=a.version+q.id;let h=2166136261;for(const c of seed){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}
+ const seed=(a.optionSeed||a.version)+q.id;let h=2166136261;for(const c of seed){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}
  function random(){h^=h<<13;h^=h>>>17;h^=h<<5;return (h>>>0)/4294967296;}
  function sh(v){v=[...v];for(let i=v.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[v[i],v[j]]=[v[j],v[i]]}return v;}
  let opts;
@@ -36,8 +36,17 @@ function doPost(e){let lock;try{const x=JSON.parse(e.postData.contents||'{}'),ac
  if(action==='teacherLogin'){const password=P().getProperty('TEACHER_PASSWORD');if(!password)throw Error('教師密碼尚未設定');if(x.password!==password)throw Error('密碼錯誤');return out({ok:true,token:session('teacher','teacher')});}
  if(action==='studentLogin'){const id=String(x.id||'');if(!seat(id))throw Error('請輸入 81501～81532');return out({ok:true,token:session('student',id)});}
  const s=auth(x.token);
- if(action==='publish'||action==='dashboard'){if(s.role!=='teacher')throw Error('沒有教師權限');
+ if(['publish','dashboard','clearProgress','clearTask'].includes(action)){if(s.role!=='teacher')throw Error('沒有教師權限');
  if(action==='publish'){lock=LockService.getScriptLock();lock.waitLock(15000);const a=createAssignment(x);return out({ok:true,assignment:a});}
+ if(action==='clearProgress'||action==='clearTask'){
+ lock=LockService.getScriptLock();lock.waitLock(15000);
+ const a=assignment();if(!a)throw Error('今日尚無任務');
+ if(x.version!==a.version)throw Error('今日任務已變更，請重新整理後再操作');
+ if(action==='clearTask') P().deleteProperty('assignment');
+ else {a.optionSeed=a.optionSeed||a.version;a.version=Utilities.getUuid();put('assignment',a);}
+ for(let i=1;i<=32;i++)P().deleteProperty('student:815'+String(i).padStart(2,'0'));
+ return out({ok:true,assignment:action==='clearTask'?null:a});
+ }
  const a=assignment();return out({ok:true,assignment:a,students:Array.from({length:32},(_,i)=>{const id='815'+String(i+1).padStart(2,'0');return {id,...(a?summary(a,state(a,id)):{status:'red',answered:0,total:0,wrong:0})};})});}
  if(s.role!=='student')throw Error('學生操作需要學生登入');
  const a=assignment();if(!a)return out({ok:true,assignment:null});const b=bank();
