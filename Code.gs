@@ -31,6 +31,20 @@ function makeOptions(q,a,b){ // reproducible for the same assignment and questio
  return sh(opts).map((o,i)=>({id:String(i),word:o.word,zh:a.showCN?o.zh:'',correct:o.correct}));
 }
 function payload(a,p,b){const q=next(a,p,b);if(q)q.options=q.options.map(({id,word,zh})=>({id,word,zh}));return {assignment:{date:a.date,version:a.version,total:a.ids.length},progress:summary(a,p),question:q};}
+function batchPayload(a,p,b){
+ const questions=a.ids.map(id=>{const q=b.questions.find(q=>q.id===id);if(!q)throw Error('題庫已變更，請教師重新安排');return {id,en:q[a.mode]||q.en,cn:a.sentenceCN?q.cn:'',image:q.image||null,options:makeOptions(q,a,b)};});
+ return {assignment:{date:a.date,version:a.version,total:a.ids.length},progress:summary(a,p),state:{first:p.first,wrong:p.wrong,revision:p.revision||0,lastBatch:p.lastBatch||''},questions};
+}
+function applyBatch(a,p,events,b){
+ if(!Array.isArray(events)||!events.length||events.length>2000)throw Error('保存資料格式錯誤');
+ for(const event of events){
+  const q=next(a,p,b);if(!q||q.id!==event.questionId||q.phase!==event.phase)throw Error('作答順序已變更，請重新登入');
+  const o=q.options.find(o=>o.id===String(event.option));if(!o)throw Error('無效選項');
+  if(q.phase==='initial'){p.first[q.id]=o.correct?1:0;if(!o.correct)p.wrong.push(q.id);}
+  else{p.wrong=p.wrong.filter(id=>id!==q.id);if(!o.correct)p.wrong.push(q.id);}
+ }
+ p.done=summary(a,p).status==='green';return p;
+}
 function doGet(){return out({ok:true,service:'Eng_test',date:date()});}
 function doPost(e){let lock;try{const x=JSON.parse(e.postData.contents||'{}'),action=x.action;
  if(action==='teacherLogin'){const password=P().getProperty('TEACHER_PASSWORD');if(!password)throw Error('教師密碼尚未設定');if(x.password!==password)throw Error('密碼錯誤');return out({ok:true,token:session('teacher','teacher')});}
@@ -51,7 +65,18 @@ function doPost(e){let lock;try{const x=JSON.parse(e.postData.contents||'{}'),ac
  if(s.role!=='student')throw Error('學生操作需要學生登入');
  const a=assignment();if(!a)return out({ok:true,assignment:null});const b=bank();
  if(action==='today')return out({ok:true,...payload(a,state(a,s.id),b)});
+ if(action==='todayBatch')return out({ok:true,...batchPayload(a,state(a,s.id),b)});
+ if(action==='saveBatch'){
+  lock=LockService.getScriptLock();lock.waitLock(15000);
+  const current=assignment();if(!current||current.version!==a.version||x.version!==a.version)throw Error('今日進度已更新，請重新登入');
+  const p=state(a,s.id);
+  if(typeof x.batchId!=='string'||!x.batchId||x.batchId.length>100)throw Error('保存識別無效');
+  if(p.lastBatch===x.batchId)return out({ok:true,version:a.version,progress:summary(a,p),state:{first:p.first,wrong:p.wrong,revision:p.revision||0,lastBatch:p.lastBatch}});
+  if((p.revision||0)!==x.revision)throw Error('其他裝置已保存新進度，請重新登入');
+  applyBatch(a,p,x.events,b);p.revision=(p.revision||0)+1;p.lastBatch=x.batchId;put('student:'+s.id,p);
+  return out({ok:true,version:a.version,progress:summary(a,p),state:{first:p.first,wrong:p.wrong,revision:p.revision,lastBatch:p.lastBatch}});
+ }
  if(action==='answer'){lock=LockService.getScriptLock();lock.waitLock(15000);const current=assignment();if(!current||current.version!==a.version||x.version!==a.version)throw Error('今日進度已更新，請重新開始');const p=state(a,s.id);const q=next(a,p,b);if(!q||q.id!==x.questionId||q.phase!==x.phase)throw Error('目前題目已變更，請重新整理');const selected=q.options.find(o=>o.id===String(x.option));if(!selected)throw Error('無效選項');if(q.phase==='initial'){p.first[q.id]=selected.correct?1:0;if(!selected.correct)p.wrong.push(q.id);}else{p.wrong=p.wrong.filter(id=>id!==q.id);if(!selected.correct)p.wrong.push(q.id);}
- p.done=summary(a,p).status==='green';put('student:'+s.id,p);return out({ok:true,correct:selected.correct,correctWord:q.options.find(o=>o.correct).word,...payload(a,p,b)});}
+ p.done=summary(a,p).status==='green';p.revision=(p.revision||0)+1;p.lastBatch='';put('student:'+s.id,p);return out({ok:true,correct:selected.correct,correctWord:q.options.find(o=>o.correct).word,...payload(a,p,b)});}
  throw Error('不支援的操作');
  }catch(err){return out({ok:false,error:String(err.message||err)});}finally{if(lock)lock.releaseLock();}}
