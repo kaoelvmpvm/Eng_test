@@ -54,6 +54,7 @@ function doPost(e){let lock;try{const x=JSON.parse(e.postData.contents||'{}'),ac
  if(action==='teacherLogin'){const password=P().getProperty('TEACHER_PASSWORD');if(!password)throw Error('教師密碼尚未設定');if(x.password!==password)throw Error('密碼錯誤');return out({ok:true,token:session('teacher','teacher')});}
  if(action==='studentLogin'){const id=String(x.id||'');if(!seat(id))throw Error('請輸入 81501～81532');return out({ok:true,token:session('student',id)});}
  const s=auth(x.token);
+ if(String(action||'').startsWith('math'))return mathRoute(x,s);
  if(['publish','publishPractice','dashboard','clearProgress','clearTask'].includes(action)){if(s.role!=='teacher')throw Error('沒有教師權限');
  if(action==='publish'||action==='publishPractice'){lock=LockService.getScriptLock();lock.waitLock(15000);const a=createAssignment(x);return out({ok:true,assignment:a});}
  if(action==='clearProgress'||action==='clearTask'){
@@ -84,4 +85,5 @@ function doPost(e){let lock;try{const x=JSON.parse(e.postData.contents||'{}'),ac
  p.done=summary(a,p).status==='green';p.revision=(p.revision||0)+1;p.lastBatch='';put('student:'+s.id,p);return out({ok:true,correct:selected.correct,correctWord:q.options.find(o=>o.correct).word,...payload(a,p,b)});}
  throw Error('不支援的操作');
  }catch(err){return out({ok:false,error:String(err.message||err)});}finally{if(lock)lock.releaseLock();}}
+
 

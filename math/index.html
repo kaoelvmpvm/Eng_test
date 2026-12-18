@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#183b56"><title>應用問題列式訓練場</title>
+<link rel="stylesheet" href="style.css"></head><body>
+<header><div class="head"><div><a class="back" href="../">← 英語練習</a><h1>應用問題列式訓練場</h1><p>板橋國中高勳頊老師製作</p></div><div class="head-actions"><button id="logout" class="ghost hidden">登出</button></div></div></header>
+<main>
+ <section id="login" class="card login-card">
+ <h2>今天來練習列式</h2><p class="muted">從題目建立方程式，不必解出未知數。</p>
+ <div class="switch"><button id="studentTab" class="active">學生登入</button><button id="teacherTab">教師登入</button></div>
+ <form id="loginForm" class="stack"><label id="loginLabel" for="loginInput">座號</label><input id="loginInput" placeholder="81501～81532" inputmode="numeric" autocomplete="off" required><button id="loginSubmit">登入</button></form>
+ <p id="loginError" class="error" role="alert"></p>
+ <div class="rule"></div><button id="guest" class="secondary wide">不登入・自主練習</button><p class="fine">自主練習僅儲存在此裝置，不列入班級任務。</p>
+ </section>
+ <section id="student" class="hidden">
+  <div class="dashboard card"><div><p class="eyebrow" id="who"></p><h2 id="taskTitle">今日數學任務</h2></div><div class="actions"><button id="reload" class="secondary">重新載入</button><button id="save" disabled>保存進度</button></div><p id="syncStatus" class="muted full"></p></div>
+  <div id="home" class="card"><h2 id="homeTitle"></h2><p id="homeText"></p><div class="bar"><i id="homeBar"></i></div><div id="homeMetrics" class="metrics"></div><div class="actions"><button id="start">開始練習</button><button id="free" class="secondary">自主練習</button></div></div>
+  <div id="freeSetup" class="card hidden"><h2>自主練習</h2><p class="muted">可選指定知識節點與練習難度；進度僅儲存於本機。</p><div class="checks" id="freeCategories"></div><div class="filters"><label>模式<select id="freeMode"><option value="independent">獨立列式（適性）</option><option value="half">半引導</option><option value="guided">完整引導</option></select></label><label>難度<select id="freeDifficulty"><option value="0">全部</option><option value="1">基礎</option><option value="2">進階</option><option value="3">挑戰</option></select></label><label>題數<input type="number" min="1" max="20" value="5" id="freeCount"></label></div><div class="actions"><button id="freeStart">開始新練習</button><button id="freeCancel" class="secondary">返回</button></div></div>
+  <article id="quiz" class="card hidden">
+   <div class="quiz-top"><div><span id="modeBadge" class="badge"></span><span id="categoryBadge" class="badge neutral"></span></div><span class="muted" id="quizProgress"></span></div>
+   <div class="bar"><i id="quizBar"></i></div><div id="stem" class="stem"></div><p class="muted">請依題意列式，不需要求解。</p>
+   <div id="scaffold">
+    <div class="step"><label for="variant" id="variantLabel">設定未知數</label><select id="variant"></select><p id="variantError" class="error"></p></div>
+    <div id="partWrap" class="step hidden"><label id="partLabel" for="part"></label><input id="part" class="formula" autocomplete="off" spellcheck="false" placeholder="輸入代數式"><div class="actions"><button class="secondary" id="checkPart">檢查代數式</button><button id="partHelp" class="ghost-dark">提示</button></div><p id="partFeedback" role="status"></p></div>
+    <div id="relationWrap" class="step hidden"><label for="relation">建立等量關係</label><select id="relation"></select><p id="relationFeedback"></p></div>
+   </div>
+   <div class="step"><label for="equation">完整方程式</label><input id="equation" class="formula" placeholder="例：x(x+8)=48" spellcheck="false" autocomplete="off"><p class="fine">可使用 x、數字、括號、四則與次方。例如 x^2、2x、(x+1)/2。</p><div id="keys" class="keys" role="group" aria-label="數學輸入鍵盤"></div></div>
+   <div id="hint" class="hint hidden"></div><div class="actions"><button id="submit">提交列式</button><button id="showHint" class="secondary">列式提示</button><button id="leave" class="ghost-dark">返回任務</button></div>
+   <p id="quizFeedback" role="status"></p><button id="next" class="hidden">下一題</button>
+  </article><p id="studentError" class="error" role="alert"></p>
+ </section>
+ <section id="teacher" class="hidden">
+  <div class="card"><div class="statusline"><h2>派發數學任務</h2><span class="muted" id="today"></span></div><div class="actions"><button id="selectAll" class="secondary">全選</button><button id="selectNone" class="secondary">取消全選</button></div><div id="teacherCategories" class="checks"></div>
+   <div class="filters"><label>練習模式<select id="teacherMode"><option value="independent">獨立列式（適性）</option><option value="half">半引導</option><option value="guided">完整引導</option></select></label><label>難度<select id="teacherDifficulty"><option value="0">全部</option><option value="1">基礎</option><option value="2">進階</option><option value="3">挑戰</option></select></label><label>題數<input type="number" min="1" max="20" value="10" id="teacherCount"></label></div>
+   <div class="actions"><button id="publish">發布今日數學任務</button><button id="refresh" class="secondary">重新整理</button></div><p id="teacherMessage" role="status"></p>
+  </div>
+  <div class="card"><div class="statusline"><h2>今日任務紀錄</h2><div class="actions"><button id="clearMath" class="danger">清除數學進度</button><button id="cancelMath" class="secondary">取消數學任務</button></div></div><p id="assignmentInfo" class="muted"></p><div class="metrics" id="teacherMetrics"></div><p class="fine">灰紅：未開始　黃：作答中　綠：已完成</p><div id="seats" class="seats"></div><div id="seatDetail" class="hint hidden"></div></div>
+  <div class="card"><h2>知識節點掌握程度</h2><p class="muted">首次列式正確率依派發模式統計，非全數都是獨立列式。</p><div id="knowledge"></div><h3>補救診斷</h3><div id="errors"></div></div>
+ </section>
+</main>
+<script src="../config.js"></script><script src="formula.js"></script><script src="core.js"></script><script src="app.js"></script></body></html>
